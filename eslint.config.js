@@ -12,7 +12,9 @@ export default [
       globals: globals.node,
     },
     rules: {
-      'no-unused-vars': 'error',
+      // A leading _ marks an argument that must exist but is not used,
+      // such as next in an Express error handler.
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 ];
