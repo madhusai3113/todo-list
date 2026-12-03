@@ -1,6 +1,6 @@
 import express from 'express';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-import { createListsRouter } from './routes/lists.js';
+import { createApiRouter } from './routes/index.js';
 import { createTodoService } from './services/todoService.js';
 
 // No listen() here: index.js starts the server, tests use createApp() directly.
@@ -11,7 +11,7 @@ export function createApp({ store }) {
 
   app.use(express.json());
 
-  app.use('/api/lists', createListsRouter(service));
+  app.use('/api', createApiRouter(service));
 
   // These two must stay last, after every route.
   app.use(notFoundHandler);

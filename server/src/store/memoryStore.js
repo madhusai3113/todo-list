@@ -22,14 +22,52 @@ export function createMemoryStore() {
       return { ...list };
     },
 
+    // Deleting a list also deletes its tasks.
     deleteList(id) {
       lists.delete(id);
+      for (const task of tasks.values()) {
+        if (task.listId === id) {
+          tasks.delete(task.id);
+        }
+      }
     },
 
     getTasks(listId) {
       return [...tasks.values()]
         .filter((task) => task.listId === listId)
         .map((task) => ({ ...task }));
+    },
+
+    getTask(id) {
+      const task = tasks.get(id);
+      return task && { ...task };
+    },
+
+    createTask({ listId, name, description, dueDate, priority }) {
+      const now = new Date().toISOString();
+      const task = {
+        id: randomUUID(),
+        listId,
+        name,
+        description,
+        dueDate,
+        priority,
+        completed: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      tasks.set(task.id, task);
+      return { ...task };
+    },
+
+    updateTask(id, changes) {
+      const task = { ...tasks.get(id), ...changes, updatedAt: new Date().toISOString() };
+      tasks.set(id, task);
+      return { ...task };
+    },
+
+    deleteTask(id) {
+      tasks.delete(id);
     },
   };
 }
