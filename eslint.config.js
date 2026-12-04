@@ -26,4 +26,9 @@ export default [
     files: ['client/**/*.{js,vue}'],
     languageOptions: { globals: globals.browser },
   },
+  {
+    // Client tests run in Node through Vitest, with a fake browser.
+    files: ['client/tests/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
 ];
