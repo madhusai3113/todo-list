@@ -6,7 +6,8 @@ import { computed, reactive, ref, useId } from 'vue';
 // saving means (createTask or updateTask). The form handles the saving
 // state and shows any error next to its field.
 // Passing initial (the task) switches it to edit mode: the fields start
-// with the task's values, the button says Save, and there is a Cancel.
+// with the task's values and the button says Save. Cancel always just
+// tells the parent, which decides what closing means.
 const props = defineProps({
   save: { type: Function, required: true },
   initial: { type: Object, default: null },
@@ -32,6 +33,14 @@ const fieldErrors = ref({});
 const generalError = ref('');
 const saving = ref(false);
 const id = useId();
+const nameInput = ref(null);
+
+function focus() {
+  nameInput.value.focus();
+}
+
+// Lets the parent move focus into the form when it opens.
+defineExpose({ focus });
 
 // Submit stays disabled until every field has a value.
 const canSubmit = computed(
@@ -59,9 +68,11 @@ async function submit() {
       priority: values.priority,
     });
     emit('saved', saved);
-    // A create form clears for the next task. An edit form is closed by its parent.
+    // A create form clears and is ready for the next task. An edit form is
+    // closed by its parent.
     if (!editing) {
       Object.assign(values, startingValues());
+      focus();
     }
   } catch (err) {
     if (err.fields) {
@@ -80,10 +91,11 @@ async function submit() {
     class="task-form"
     @submit.prevent="submit"
   >
-    <div class="field">
+    <div class="field wide">
       <label :for="`${id}-name`">Name</label>
       <input
         :id="`${id}-name`"
+        ref="nameInput"
         v-model="values.name"
         type="text"
         maxlength="100"
@@ -102,7 +114,7 @@ async function submit() {
       </p>
     </div>
 
-    <div class="field">
+    <div class="field wide">
       <label :for="`${id}-description`">Description</label>
       <textarea
         :id="`${id}-description`"
@@ -192,7 +204,6 @@ async function submit() {
         {{ editing ? 'Save' : 'Add task' }}
       </button>
       <button
-        v-if="editing"
         type="button"
         @click="emit('cancel')"
       >
@@ -201,3 +212,29 @@ async function submit() {
     </div>
   </form>
 </template>
+
+<style scoped>
+/* Name and description use the full width; due date and priority sit side by side. */
+.task-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.wide,
+.task-form > .field-error,
+.actions {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .task-form {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

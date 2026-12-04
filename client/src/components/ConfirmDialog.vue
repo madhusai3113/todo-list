@@ -47,6 +47,7 @@ watch(
       </button>
       <button
         type="button"
+        class="danger"
         @click="emit('confirm')"
       >
         {{ confirmLabel }}
@@ -54,3 +55,29 @@ watch(
     </div>
   </dialog>
 </template>
+
+<style scoped>
+.confirm-dialog {
+  max-width: 420px;
+  width: calc(100% - 2rem);
+  padding: var(--space-6);
+  border: none;
+  border-radius: var(--radius);
+  color: var(--color-text);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.confirm-dialog h2 {
+  margin-top: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+</style>

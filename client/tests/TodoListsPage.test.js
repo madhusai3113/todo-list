@@ -22,8 +22,8 @@ beforeAll(() => {
 });
 
 const lists = [
-  { id: '1', name: 'Groceries', incompleteCount: 2, isCompleted: false },
-  { id: '2', name: 'Work', incompleteCount: 0, isCompleted: true },
+  { id: '1', name: 'Groceries', taskCount: 3, incompleteCount: 2, isCompleted: false },
+  { id: '2', name: 'Work', taskCount: 1, incompleteCount: 0, isCompleted: true },
 ];
 
 beforeEach(() => {

@@ -135,11 +135,24 @@ describe('TaskForm', () => {
     });
   });
 
-  it('has no Cancel button when creating', () => {
+  it('labels the button Add task when creating, and Cancel tells the parent', async () => {
     const wrapper = mount(TaskForm, { props: { save: vi.fn() } });
 
-    expect(wrapper.findAll('button').some((b) => b.text() === 'Cancel')).toBe(false);
     expect(submitButton(wrapper).text()).toBe('Add task');
+    await wrapper.findAll('button').find((b) => b.text() === 'Cancel').trigger('click');
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
+  });
+
+  it('puts focus back on Name after adding, ready for the next task', async () => {
+    const save = vi.fn().mockResolvedValue({ id: '1', ...filled });
+    const wrapper = mount(TaskForm, { props: { save }, attachTo: document.body });
+
+    await fill(wrapper);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(document.activeElement).toBe(wrapper.find('input[type="text"]').element);
+    wrapper.unmount();
   });
 
   it('shows a general message when the error is not about a field', async () => {

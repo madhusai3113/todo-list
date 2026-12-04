@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { isOverdue } from '../src/utils/dates.js';
+import { formatDueDate, isOverdue } from '../src/utils/dates.js';
 
 const originalTimezone = process.env.TZ;
 
@@ -42,5 +42,20 @@ describe('isOverdue', () => {
     // and a task due on the 4th is overdue.
     expect(isOverdue({ dueDate: '2026-12-05', completed: false }, earlyMorningInIndia)).toBe(false);
     expect(isOverdue({ dueDate: '2026-12-04', completed: false }, earlyMorningInIndia)).toBe(true);
+  });
+});
+
+describe('formatDueDate', () => {
+  it('formats the date in the given locale', () => {
+    expect(formatDueDate('2026-01-23', 'en-GB')).toBe('23 Jan 2026');
+    expect(formatDueDate('2026-01-23', 'en-US')).toBe('Jan 23, 2026');
+  });
+
+  it('shows the same day west of UTC, where midnight UTC is still the day before', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    // The trap this avoids: parsing the string directly lands on 22 January here.
+    expect(new Date('2026-01-23').getDate()).toBe(22);
+
+    expect(formatDueDate('2026-01-23', 'en-GB')).toBe('23 Jan 2026');
   });
 });

@@ -33,26 +33,29 @@ async function submit() {
 
 <template>
   <form
-    class="new-list-form"
+    class="new-list-form card"
     @submit.prevent="submit"
   >
     <label for="new-list-name">New list</label>
-    <input
-      id="new-list-name"
-      v-model="name"
-      type="text"
-      maxlength="100"
-      autocomplete="off"
-      :aria-invalid="error ? 'true' : undefined"
-      :aria-describedby="error ? 'new-list-error' : undefined"
-      @input="error = ''"
-    >
-    <button
-      type="submit"
-      :disabled="!canSubmit"
-    >
-      Create
-    </button>
+    <div class="row">
+      <input
+        id="new-list-name"
+        v-model="name"
+        type="text"
+        maxlength="100"
+        autocomplete="off"
+        placeholder="e.g. Groceries"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="error ? 'new-list-error' : undefined"
+        @input="error = ''"
+      >
+      <button
+        type="submit"
+        :disabled="!canSubmit"
+      >
+        Create
+      </button>
+    </div>
     <p
       v-if="error"
       id="new-list-error"
@@ -63,3 +66,14 @@ async function submit() {
     </p>
   </form>
 </template>
+
+<style scoped>
+.new-list-form {
+  margin-bottom: var(--space-6);
+}
+
+.row {
+  display: flex;
+  gap: var(--space-2);
+}
+</style>

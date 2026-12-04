@@ -54,6 +54,45 @@ function taskNames(wrapper) {
   return wrapper.findAll('.task-name').map((name) => name.text());
 }
 
+function addTaskButton(wrapper) {
+  return wrapper.findAll('button').find((b) => b.text() === '+ Add task');
+}
+
+describe('TaskListPage new-task form', () => {
+  it('starts closed when the list has tasks, so the tasks show first', async () => {
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('.new-task').exists()).toBe(false);
+    expect(addTaskButton(wrapper).exists()).toBe(true);
+    expect(wrapper.find('.remaining').text()).toBe('1 of 1 remaining');
+    wrapper.unmount();
+  });
+
+  it('opens with focus on Name, and Cancel closes it with focus back on the button', async () => {
+    const wrapper = await mountPage();
+
+    await addTaskButton(wrapper).trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.find('.new-task input[type="text"]').element);
+
+    await wrapper.find('.new-task').findAll('button').find((b) => b.text() === 'Cancel').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.new-task').exists()).toBe(false);
+    expect(document.activeElement).toBe(addTaskButton(wrapper).element);
+    wrapper.unmount();
+  });
+
+  it('starts open when the list is empty, since there is nothing else to show', async () => {
+    getTasks.mockResolvedValue([]);
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('.new-task form').exists()).toBe(true);
+    expect(addTaskButton(wrapper)).toBeUndefined();
+    wrapper.unmount();
+  });
+});
+
 describe('TaskListPage loading and errors', () => {
   it('shows a loading message until the list arrives', () => {
     getList.mockReturnValue(new Promise(() => {}));
@@ -139,6 +178,7 @@ describe('TaskListPage', () => {
     createTask.mockResolvedValue(bread);
     const wrapper = await mountPage();
 
+    await addTaskButton(wrapper).trigger('click');
     await wrapper.find('form input[type="text"]').setValue('Buy bread');
     await wrapper.find('form textarea').setValue('Wholemeal');
     await wrapper.find('form input[type="date"]').setValue('2999-12-31');
@@ -153,6 +193,8 @@ describe('TaskListPage', () => {
       priority: 'Low',
     });
     expect(taskNames(wrapper)).toEqual(['Buy milk', 'Buy bread']);
+    // The form stays open for the next task.
+    expect(wrapper.find('.new-task form').exists()).toBe(true);
     wrapper.unmount();
   });
 

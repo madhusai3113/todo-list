@@ -26,8 +26,13 @@ describe('TaskItem', () => {
 
     expect(text).toContain('Buy milk');
     expect(text).toContain('Two litres');
-    expect(text).toContain('Due 2999-12-31');
+    expect(text).toContain('Due');
+    expect(text).toContain('2999');
     expect(text).toContain('High priority');
+  });
+
+  it('keeps the exact due date in a machine-readable <time> element', () => {
+    expect(mountItem().find('time').attributes('datetime')).toBe('2999-12-31');
   });
 
   it('emits toggle with true when the checkbox is ticked', async () => {
@@ -43,6 +48,18 @@ describe('TaskItem', () => {
 
     expect(wrapper.find('input[type="checkbox"]').element.checked).toBe(true);
     expect(wrapper.classes()).toContain('completed');
+  });
+
+  it('tells screen readers a task is completed, since strikethrough is not read out', () => {
+    expect(mountItem({ completed: true }).find('.sr-only').text()).toBe('(completed)');
+    expect(mountItem({ completed: false }).find('.sr-only').exists()).toBe(false);
+  });
+
+  it('shows the priority as a labelled badge', () => {
+    const badge = mountItem({ priority: 'Medium' }).find('.badge');
+
+    expect(badge.text()).toBe('Medium priority');
+    expect(badge.classes()).toContain('priority-medium');
   });
 
   it('flags an incomplete task that is past its due date', () => {
@@ -139,6 +156,36 @@ describe('TaskItem', () => {
 
     it('disables Edit for a completed task', () => {
       expect(editButton(mountItem({ completed: true })).element.disabled).toBe(true);
+    });
+
+    it('moves focus into the form on Edit and back to Edit on Cancel', async () => {
+      const wrapper = mount(TaskItem, {
+        props: { task: milk, saveChanges: vi.fn() },
+        attachTo: document.body,
+      });
+
+      await editButton(wrapper).trigger('click');
+      await flushPromises();
+      expect(document.activeElement).toBe(wrapper.find('input[type="text"]').element);
+
+      await wrapper.findAll('button').find((b) => b.text() === 'Cancel').trigger('click');
+      await flushPromises();
+      expect(document.activeElement).toBe(editButton(wrapper).element);
+      wrapper.unmount();
+    });
+
+    it('moves focus back to Edit after saving', async () => {
+      const wrapper = mount(TaskItem, {
+        props: { task: milk, saveChanges: vi.fn().mockResolvedValue(milk) },
+        attachTo: document.body,
+      });
+
+      await editButton(wrapper).trigger('click');
+      await wrapper.find('form').trigger('submit');
+      await flushPromises();
+
+      expect(document.activeElement).toBe(editButton(wrapper).element);
+      wrapper.unmount();
     });
 
     it('ticking the checkbox while editing closes the form', async () => {

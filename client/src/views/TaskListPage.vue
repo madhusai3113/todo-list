@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { createTask, deleteTask, getList, getTasks, updateTask } from '../api/api.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ErrorBanner from '../components/ErrorBanner.vue';
@@ -18,9 +18,19 @@ const status = ref('loading');
 const error = ref('');
 const taskToDelete = ref(null);
 
+// The new-task form is closed by default so the tasks are visible first.
+const showForm = ref(false);
+const newTaskForm = ref(null);
+const addButton = ref(null);
+
 const deleteMessage = computed(() =>
   taskToDelete.value ? `Delete "${taskToDelete.value.name}"? This can't be undone.` : '',
 );
+
+const remaining = computed(() => {
+  const incomplete = tasks.value.filter((task) => !task.completed).length;
+  return `${incomplete} of ${tasks.value.length} remaining`;
+});
 
 // Load again if the URL changes to another list while this page is open.
 watch(
@@ -30,6 +40,8 @@ watch(
     error.value = '';
     try {
       [list.value, tasks.value] = await Promise.all([getList(listId), getTasks(listId)]);
+      // An empty list has nothing else to show, so start with the form open.
+      showForm.value = tasks.value.length === 0;
       status.value = 'ready';
     } catch (err) {
       // An unknown or deleted list ID shows the not-found page.
@@ -43,6 +55,18 @@ watch(
   },
   { immediate: true },
 );
+
+async function openForm() {
+  showForm.value = true;
+  await nextTick();
+  newTaskForm.value.focus();
+}
+
+async function closeForm() {
+  showForm.value = false;
+  await nextTick();
+  addButton.value.focus();
+}
 
 function saveNewTask(values) {
   return createTask(props.listId, values);
@@ -113,15 +137,46 @@ async function confirmDelete() {
     </p>
 
     <template v-else-if="status === 'ready'">
-      <h1>{{ list.name }}</h1>
+      <div class="page-header">
+        <div>
+          <h1>{{ list.name }}</h1>
+          <p
+            v-if="tasks.length > 0"
+            class="remaining"
+          >
+            {{ remaining }}
+          </p>
+        </div>
+        <button
+          v-if="!showForm"
+          ref="addButton"
+          type="button"
+          class="primary"
+          @click="openForm"
+        >
+          + Add task
+        </button>
+      </div>
 
-      <h2>New task</h2>
-      <TaskForm
-        :save="saveNewTask"
-        @saved="addTask"
-      />
+      <section
+        v-if="showForm"
+        class="card new-task"
+        aria-labelledby="new-task-heading"
+      >
+        <h2 id="new-task-heading">
+          New task
+        </h2>
+        <TaskForm
+          ref="newTaskForm"
+          :save="saveNewTask"
+          @saved="addTask"
+          @cancel="closeForm"
+        />
+      </section>
 
-      <h2>Tasks</h2>
+      <h2 class="sr-only">
+        Tasks
+      </h2>
       <p
         v-if="tasks.length === 0"
         class="empty"
@@ -154,3 +209,34 @@ async function confirmDelete() {
     @cancel="taskToDelete = null"
   />
 </template>
+
+<style scoped>
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.page-header h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.remaining {
+  color: var(--color-muted);
+}
+
+.page-header button {
+  flex-shrink: 0;
+}
+
+.new-task {
+  margin-bottom: var(--space-4);
+}
+
+.new-task h2 {
+  margin-top: 0;
+}
+</style>
