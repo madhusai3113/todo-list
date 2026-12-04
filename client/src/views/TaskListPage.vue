@@ -34,6 +34,10 @@ function addTask(task) {
   tasks.value.push(task);
 }
 
+function saveTaskChanges(task, changes) {
+  return updateTask(props.listId, task.id, changes);
+}
+
 function replaceTask(updated) {
   tasks.value = tasks.value.map((task) => (task.id === updated.id ? updated : task));
 }
@@ -70,6 +74,8 @@ async function confirmDelete() {
         v-for="task in tasks"
         :key="task.id"
         :task="task"
+        :save-changes="(changes) => saveTaskChanges(task, changes)"
+        @updated="replaceTask"
         @toggle="(completed) => setCompleted(task, completed)"
         @delete="taskToDelete = task"
       />

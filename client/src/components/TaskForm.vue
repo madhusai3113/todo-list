@@ -1,22 +1,33 @@
 <script setup>
 import { computed, reactive, ref, useId } from 'vue';
 
-// The form for a task. The parent passes save(values), which returns a
-// promise, so the parent decides what saving means (such as createTask).
-// The form handles the saving state and shows any error next to its field.
+// The form for a task, used both to create and to edit one. The parent
+// passes save(values), which returns a promise, so the parent decides what
+// saving means (createTask or updateTask). The form handles the saving
+// state and shows any error next to its field.
+// Passing initial (the task) switches it to edit mode: the fields start
+// with the task's values, the button says Save, and there is a Cancel.
 const props = defineProps({
   save: { type: Function, required: true },
+  initial: { type: Object, default: null },
 });
 
-const emit = defineEmits(['saved']);
+const emit = defineEmits(['saved', 'cancel']);
 
 const PRIORITIES = ['High', 'Medium', 'Low'];
 
-function emptyValues() {
-  return { name: '', description: '', dueDate: '', priority: '' };
+const editing = props.initial !== null;
+
+function startingValues() {
+  return {
+    name: props.initial?.name ?? '',
+    description: props.initial?.description ?? '',
+    dueDate: props.initial?.dueDate ?? '',
+    priority: props.initial?.priority ?? '',
+  };
 }
 
-const values = reactive(emptyValues());
+const values = reactive(startingValues());
 const fieldErrors = ref({});
 const generalError = ref('');
 const saving = ref(false);
@@ -48,7 +59,10 @@ async function submit() {
       priority: values.priority,
     });
     emit('saved', saved);
-    Object.assign(values, emptyValues());
+    // A create form clears for the next task. An edit form is closed by its parent.
+    if (!editing) {
+      Object.assign(values, startingValues());
+    }
   } catch (err) {
     if (err.fields) {
       fieldErrors.value = err.fields;
@@ -170,11 +184,20 @@ async function submit() {
       {{ generalError }}
     </p>
 
-    <button
-      type="submit"
-      :disabled="!canSubmit"
-    >
-      Add task
-    </button>
+    <div class="actions">
+      <button
+        type="submit"
+        :disabled="!canSubmit"
+      >
+        {{ editing ? 'Save' : 'Add task' }}
+      </button>
+      <button
+        v-if="editing"
+        type="button"
+        @click="emit('cancel')"
+      >
+        Cancel
+      </button>
+    </div>
   </form>
 </template>

@@ -99,6 +99,26 @@ describe('TaskListPage', () => {
     wrapper.unmount();
   });
 
+  it('saves an edit through the API and shows the updated task', async () => {
+    updateTask.mockResolvedValue({ ...milk, name: 'Buy oat milk' });
+    const wrapper = await mountPage();
+
+    await wrapper.find('[aria-label="Edit task Buy milk"]').trigger('click');
+    const editForm = wrapper.find('.task-item form');
+    await editForm.find('input[type="text"]').setValue('Buy oat milk');
+    await editForm.trigger('submit');
+    await flushPromises();
+
+    expect(updateTask).toHaveBeenCalledWith('L1', 't1', {
+      name: 'Buy oat milk',
+      description: 'Two litres',
+      dueDate: '2999-12-31',
+      priority: 'High',
+    });
+    expect(taskNames(wrapper)).toEqual(['Buy oat milk']);
+    wrapper.unmount();
+  });
+
   it('asks for confirmation before deleting a task', async () => {
     deleteTask.mockResolvedValue(null);
     const wrapper = await mountPage();

@@ -104,6 +104,44 @@ describe('TaskForm', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
+  describe('in edit mode', () => {
+    const initial = { id: '1', ...filled, completed: false };
+
+    it('starts with the values of the task being edited', () => {
+      const wrapper = mount(TaskForm, { props: { save: vi.fn(), initial } });
+
+      expect(wrapper.find('input[type="text"]').element.value).toBe('Buy milk');
+      expect(wrapper.find('select').element.value).toBe('High');
+      expect(submitButton(wrapper).element.disabled).toBe(false);
+    });
+
+    it('labels the button Save and offers Cancel', async () => {
+      const wrapper = mount(TaskForm, { props: { save: vi.fn(), initial } });
+
+      expect(submitButton(wrapper).text()).toBe('Save');
+      await wrapper.findAll('button').find((b) => b.text() === 'Cancel').trigger('click');
+      expect(wrapper.emitted('cancel')).toHaveLength(1);
+    });
+
+    it('keeps the edited values instead of resetting after saving', async () => {
+      const save = vi.fn().mockResolvedValue({ ...initial, name: 'Buy oat milk' });
+      const wrapper = mount(TaskForm, { props: { save, initial } });
+
+      await wrapper.find('input[type="text"]').setValue('Buy oat milk');
+      await wrapper.find('form').trigger('submit');
+      await flushPromises();
+
+      expect(wrapper.find('input[type="text"]').element.value).toBe('Buy oat milk');
+    });
+  });
+
+  it('has no Cancel button when creating', () => {
+    const wrapper = mount(TaskForm, { props: { save: vi.fn() } });
+
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Cancel')).toBe(false);
+    expect(submitButton(wrapper).text()).toBe('Add task');
+  });
+
   it('shows a general message when the error is not about a field', async () => {
     const save = vi.fn().mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server.'));
     const wrapper = mount(TaskForm, { props: { save } });
