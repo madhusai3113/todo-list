@@ -22,9 +22,13 @@ function onSaved(updated) {
 
 // Ticking the box while editing drops the unsaved edit, because a
 // completed task can't be edited.
+// The browser has already flipped the box. Put it back to the saved value,
+// so it only changes once the server confirms, and stays right if it fails.
 function onToggle(event) {
+  const checked = event.target.checked;
+  event.target.checked = props.task.completed;
   editing.value = false;
-  emit('toggle', event.target.checked);
+  emit('toggle', checked);
 }
 </script>
 

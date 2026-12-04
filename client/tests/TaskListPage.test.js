@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory } from 'vue-router';
 import TaskListPage from '../src/views/TaskListPage.vue';
 import { createAppRouter } from '../src/router/index.js';
-import { createTask, deleteTask, getList, getTasks, updateTask } from '../src/api/api.js';
+import { ApiError, createTask, deleteTask, getList, getTasks, updateTask } from '../src/api/api.js';
 
 vi.mock('../src/api/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -54,6 +54,75 @@ function taskNames(wrapper) {
   return wrapper.findAll('.task-name').map((name) => name.text());
 }
 
+describe('TaskListPage loading and errors', () => {
+  it('shows a loading message until the list arrives', () => {
+    getList.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = mount(TaskListPage, {
+      props: { listId: 'L1' },
+      global: { plugins: [createAppRouter(createMemoryHistory())] },
+    });
+
+    expect(wrapper.find('[role="status"]').text()).toBe('Loading tasks…');
+  });
+
+  it('shows the not-found page for an unknown list ID', async () => {
+    getList.mockRejectedValue(new ApiError(404, 'LIST_NOT_FOUND', 'List not found'));
+    getTasks.mockRejectedValue(new ApiError(404, 'LIST_NOT_FOUND', 'List not found'));
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('h1').text()).toBe('Page not found');
+    expect(wrapper.find('form').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows an error banner when the list fails to load for another reason', async () => {
+    getList.mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server.'));
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('.error-banner').text()).toContain('Could not load this list.');
+    expect(wrapper.find('form').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows an empty state when the list has no tasks', async () => {
+    getTasks.mockResolvedValue([]);
+
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('.empty').text()).toContain('No tasks yet');
+    wrapper.unmount();
+  });
+
+  it('shows an error and leaves the box unticked when completing fails', async () => {
+    updateTask.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'Something went wrong'));
+    const wrapper = await mountPage();
+
+    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+
+    expect(wrapper.find('.error-banner').text()).toContain('Could not update "Buy milk".');
+    expect(wrapper.find('input[type="checkbox"]').element.checked).toBe(false);
+    expect(wrapper.find('.task-item').classes()).not.toContain('completed');
+    wrapper.unmount();
+  });
+
+  it('keeps the task and shows an error when deleting fails', async () => {
+    deleteTask.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'Something went wrong'));
+    const wrapper = await mountPage();
+
+    await wrapper.find('[aria-label="Delete task Buy milk"]').trigger('click');
+    await wrapper.find('dialog').findAll('button').find((b) => b.text() === 'Delete').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('.error-banner').text()).toContain('Could not delete "Buy milk".');
+    expect(taskNames(wrapper)).toEqual(['Buy milk']);
+    wrapper.unmount();
+  });
+});
+
 describe('TaskListPage', () => {
   it("shows the list's name and its tasks", async () => {
     const wrapper = await mountPage();
@@ -96,6 +165,7 @@ describe('TaskListPage', () => {
 
     expect(updateTask).toHaveBeenCalledWith('L1', 't1', { completed: true });
     expect(wrapper.find('.task-item').classes()).toContain('completed');
+    expect(wrapper.find('input[type="checkbox"]').element.checked).toBe(true);
     wrapper.unmount();
   });
 
