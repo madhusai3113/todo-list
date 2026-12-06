@@ -13,6 +13,14 @@ export class ApiError extends Error {
   }
 }
 
+// Shown when a request fails without a message from our API. The user can't
+// fix the server, so these say only what they can do: try again.
+const CONNECTION_MESSAGE = 'Please try again in a moment.';
+const GENERIC_MESSAGE = 'Something went wrong. Please try again.';
+
+// A proxy answers with one of these when the API behind it is down or too slow.
+const UNREACHABLE_STATUSES = [502, 503, 504];
+
 async function request(method, path, body) {
   let response;
   try {
@@ -23,7 +31,7 @@ async function request(method, path, body) {
     });
   } catch {
     // fetch only throws when the request never reached a server.
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server. Is it running?');
+    throw new ApiError(0, 'NETWORK_ERROR', CONNECTION_MESSAGE);
   }
 
   if (response.status === 204) {
@@ -35,12 +43,16 @@ async function request(method, path, body) {
 
   if (!response.ok) {
     const error = data?.error;
-    throw new ApiError(
-      response.status,
-      error?.code ?? 'UNKNOWN_ERROR',
-      error?.message ?? 'Something went wrong',
-      error?.fields,
-    );
+
+    // Our API always sends { error }, and its messages are written for the user.
+    if (error) {
+      throw new ApiError(response.status, error.code, error.message, error.fields);
+    }
+
+    if (UNREACHABLE_STATUSES.includes(response.status)) {
+      throw new ApiError(response.status, 'NETWORK_ERROR', CONNECTION_MESSAGE);
+    }
+    throw new ApiError(response.status, 'UNKNOWN_ERROR', GENERIC_MESSAGE);
   }
 
   return data;

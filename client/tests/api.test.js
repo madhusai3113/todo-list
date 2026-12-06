@@ -67,12 +67,29 @@ describe('api', () => {
     });
   });
 
-  it('throws a generic ApiError when an error response is not JSON', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Bad Gateway', { status: 502 })));
+  it('throws a generic ApiError when an error response is not from our API', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Oops', { status: 500 })));
 
     const error = await getLists().catch((err) => err);
 
-    expect(error).toMatchObject({ status: 502, code: 'UNKNOWN_ERROR', message: 'Something went wrong' });
+    expect(error).toMatchObject({
+      status: 500,
+      code: 'UNKNOWN_ERROR',
+      message: 'Something went wrong. Please try again.',
+    });
+  });
+
+  // The dev proxy answers 502 when the API behind it is down.
+  it.each([502, 503, 504])('treats a %i from a proxy as a connection problem', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })));
+
+    const error = await getLists().catch((err) => err);
+
+    expect(error).toMatchObject({
+      status,
+      code: 'NETWORK_ERROR',
+      message: 'Please try again in a moment.',
+    });
   });
 
   it('throws a NETWORK_ERROR when the server cannot be reached', async () => {
@@ -80,6 +97,10 @@ describe('api', () => {
 
     const error = await getLists().catch((err) => err);
 
-    expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+    expect(error).toMatchObject({
+      status: 0,
+      code: 'NETWORK_ERROR',
+      message: 'Please try again in a moment.',
+    });
   });
 });

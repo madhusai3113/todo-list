@@ -37,5 +37,5 @@ function toAppError(err) {
   }
 
   // Anything else is a bug. Hide the details from the client.
-  return new AppError(500, 'INTERNAL_ERROR', 'Something went wrong');
+  return new AppError(500, 'INTERNAL_ERROR', 'Something went wrong. Please try again.');
 }
