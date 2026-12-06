@@ -11,7 +11,7 @@ vi.mock('../src/api/api.js', async (importOriginal) => ({
   deleteList: vi.fn(),
 }));
 
-// jsdom has no <dialog> support, so stand in for the two methods we use.
+// jsdom has <dialog> but doesn't implement showModal() or close(), so stand in for them.
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute('open', '');

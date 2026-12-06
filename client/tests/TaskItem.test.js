@@ -84,7 +84,7 @@ describe('TaskItem', () => {
 
       await editButton(wrapper).trigger('click');
 
-      expect(wrapper.find('.details').exists()).toBe(false);
+      expect(wrapper.find('.task-name').exists()).toBe(false);
       expect(wrapper.find('input[type="text"]').element.value).toBe('Buy milk');
       expect(wrapper.find('textarea').element.value).toBe('Two litres');
       expect(wrapper.find('input[type="date"]').element.value).toBe('2999-12-31');

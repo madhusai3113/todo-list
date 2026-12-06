@@ -58,7 +58,7 @@ Run these from the repository root.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the API and the client together |
-| `npm test` | Runs every test: Runs the server and client tests. The server tests need MySQL running. They use the `todo_test` database and empty it before every test. |
+| `npm test` | Runs the server and client tests. The server tests need MySQL running. They use the `todo_test` database and empty it before every test. |
 | `npm run lint` | Runs ESLint over the whole repo |
 | `npm run db:migrate` | Applies any pending migrations. The API also does this every time it starts. |
 | `npm run db:migrate:undo` | Undoes the last migration (runs its `down`).
@@ -76,7 +76,6 @@ Lists and tasks are saved in MySQL, so they survive restarts.
 - **Sort and filter tasks:** show all, active or completed tasks, narrow them to one priority, and sort by date added, due date or priority. Completed tasks always sit below the ones still to do. This makes it quick to see what's next in a long list, and it works in the browser on the tasks already loaded, so it needs no extra requests.
 - **Overdue flag:** a task whose due date has passed is marked overdue, based on the user's local date, so it's easy to spot what's late.
 - **Confirmation before deleting** a list or a task, because deleting can't be undone, and deleting a list also deletes all its tasks.
-
 - **Responsive layout** for phone-width screens.
 
 ## Assumptions
