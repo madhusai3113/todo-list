@@ -5,7 +5,6 @@ function todayLocal(now) {
   return `${year}-${month}-${day}`;
 }
 
-
 export function isOverdue(task, now = new Date()) {
   return !task.completed && task.dueDate < todayLocal(now);
 }

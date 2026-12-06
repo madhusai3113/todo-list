@@ -231,6 +231,77 @@ describe('TaskListPage', () => {
     wrapper.unmount();
   });
 
+  it('moves a task below the others when it is completed', async () => {
+    const bread = { ...milk, id: 't2', name: 'Buy bread' };
+    getTasks.mockResolvedValue([{ ...milk }, bread]);
+    updateTask.mockResolvedValue({ ...milk, completed: true });
+    const wrapper = await mountPage();
+    expect(taskNames(wrapper)).toEqual(['Buy milk', 'Buy bread']);
+
+    await wrapper.find('input[type="checkbox"]').setValue(true);
+    await flushPromises();
+
+    expect(taskNames(wrapper)).toEqual(['Buy bread', 'Buy milk']);
+    wrapper.unmount();
+  });
+
+  it('shows only active or only completed tasks when a filter is chosen', async () => {
+    const bread = { ...milk, id: 't2', name: 'Buy bread', completed: true };
+    getTasks.mockResolvedValue([{ ...milk }, bread]);
+    const wrapper = await mountPage();
+    const filterButton = (label) => wrapper.find('.filters').findAll('button').find((b) => b.text() === label);
+
+    await filterButton('Active').trigger('click');
+    expect(taskNames(wrapper)).toEqual(['Buy milk']);
+    expect(filterButton('Active').attributes('aria-pressed')).toBe('true');
+
+    await filterButton('Completed').trigger('click');
+    expect(taskNames(wrapper)).toEqual(['Buy bread']);
+
+    await filterButton('All').trigger('click');
+    expect(taskNames(wrapper)).toEqual(['Buy milk', 'Buy bread']);
+    // The count always covers every task, whatever the filter.
+    expect(wrapper.find('.remaining').text()).toBe('1 of 2 remaining');
+    wrapper.unmount();
+  });
+
+  it('says so when a filter matches no tasks', async () => {
+    const wrapper = await mountPage();
+
+    await wrapper.find('.filters').findAll('button').find((b) => b.text() === 'Completed').trigger('click');
+
+    expect(taskNames(wrapper)).toEqual([]);
+    expect(wrapper.find('.empty').text()).toBe('No tasks match these filters.');
+    wrapper.unmount();
+  });
+
+  it('shows only tasks with the chosen priority', async () => {
+    const tea = { ...milk, id: 't2', name: 'Buy tea', priority: 'Low' };
+    getTasks.mockResolvedValue([{ ...milk }, tea]);
+    const wrapper = await mountPage();
+
+    await wrapper.find('#task-priority').setValue('Low');
+    expect(taskNames(wrapper)).toEqual(['Buy tea']);
+
+    await wrapper.find('#task-priority').setValue('all');
+    expect(taskNames(wrapper)).toEqual(['Buy milk', 'Buy tea']);
+    wrapper.unmount();
+  });
+
+  it('sorts tasks by due date or priority when chosen', async () => {
+    const tea = { ...milk, id: 't2', name: 'Buy tea', dueDate: '2999-01-01', priority: 'Low' };
+    const eggs = { ...milk, id: 't3', name: 'Buy eggs', dueDate: '2999-06-01', priority: 'Medium' };
+    getTasks.mockResolvedValue([{ ...milk }, tea, eggs]);
+    const wrapper = await mountPage();
+
+    await wrapper.find('#task-sort').setValue('dueDate');
+    expect(taskNames(wrapper)).toEqual(['Buy tea', 'Buy eggs', 'Buy milk']);
+
+    await wrapper.find('#task-sort').setValue('priority');
+    expect(taskNames(wrapper)).toEqual(['Buy milk', 'Buy eggs', 'Buy tea']);
+    wrapper.unmount();
+  });
+
   it('asks for confirmation before deleting a task', async () => {
     deleteTask.mockResolvedValue(null);
     const wrapper = await mountPage();

@@ -3,8 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { createTask, deleteTask, getList, getTasks, updateTask } from '../api/api.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ErrorBanner from '../components/ErrorBanner.vue';
+import TaskControls from '../components/TaskControls.vue';
 import TaskForm from '../components/TaskForm.vue';
 import TaskItem from '../components/TaskItem.vue';
+import { filterTasks, sortTasks } from '../utils/tasks.js';
 import NotFound from './NotFound.vue';
 
 const props = defineProps({
@@ -25,6 +27,14 @@ const addButton = ref(null);
 
 const deleteMessage = computed(() =>
   taskToDelete.value ? `Delete "${taskToDelete.value.name}"? This can't be undone.` : '',
+);
+
+const filter = ref('all');
+const priority = ref('all');
+const sortBy = ref('added');
+
+const visibleTasks = computed(() =>
+  sortTasks(filterTasks(tasks.value, filter.value, priority.value), sortBy.value),
 );
 
 const remaining = computed(() => {
@@ -183,20 +193,33 @@ async function confirmDelete() {
       >
         No tasks yet. Add your first one above.
       </p>
-      <ul
-        v-else
-        class="tasks"
-      >
-        <TaskItem
-          v-for="task in tasks"
-          :key="task.id"
-          :task="task"
-          :save-changes="(changes) => saveTaskChanges(task, changes)"
-          @updated="replaceTask"
-          @toggle="(completed) => setCompleted(task, completed)"
-          @delete="taskToDelete = task"
+      <template v-else>
+        <TaskControls
+          v-model:filter="filter"
+          v-model:priority="priority"
+          v-model:sort="sortBy"
         />
-      </ul>
+        <p
+          v-if="visibleTasks.length === 0"
+          class="empty"
+        >
+          No tasks match these filters.
+        </p>
+        <ul
+          v-else
+          class="tasks"
+        >
+          <TaskItem
+            v-for="task in visibleTasks"
+            :key="task.id"
+            :task="task"
+            :save-changes="(changes) => saveTaskChanges(task, changes)"
+            @updated="replaceTask"
+            @toggle="(completed) => setCompleted(task, completed)"
+            @delete="taskToDelete = task"
+          />
+        </ul>
+      </template>
     </template>
   </template>
 
