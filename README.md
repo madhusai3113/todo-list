@@ -4,7 +4,7 @@ A two-page to-do list app. The **ToDo page** shows all your lists. Each list ope
 
 ## Requirements
 
-- **Node.js 26**
+- **Node.js 24 or later**
 - **npm**
 - **MySQL 8.0 or later**, running locally.
 
@@ -13,7 +13,7 @@ A two-page to-do list app. The **ToDo page** shows all your lists. Each list ope
 1. **Get the code and install:**
    ```bash
    git clone <this repository>
-   cd todo-list-app
+   cd todo-list
    nvm use          # optional, switches to Node 26
    npm install
    ```
