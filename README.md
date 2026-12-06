@@ -58,7 +58,7 @@ Run these from the repository root.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the API and the client together |
-| `npm test` | Runs every test: 104 for the server, then 107 for the client. The server tests need MySQL running. They use the `todo_test` database and empty it before every test. |
+| `npm test` | Runs every test: Runs the server and client tests. The server tests need MySQL running. They use the `todo_test` database and empty it before every test. |
 | `npm run lint` | Runs ESLint over the whole repo |
 | `npm run db:migrate` | Applies any pending migrations. The API also does this every time it starts. |
 | `npm run db:migrate:undo` | Undoes the last migration (runs its `down`).

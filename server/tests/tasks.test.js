@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { useTestDb } from './testDb.js';
@@ -242,6 +242,42 @@ describe('PATCH /api/lists/:listId/tasks/:taskId', () => {
       expect(reopened.body.completed).toBe(false);
       expect(edited.status).toBe(200);
       expect(edited.body.name).toBe('Buy oat milk');
+    });
+
+    // Runs `change` between the edit's read and write, like a second request.
+    function changeTaskAfterItIsRead(change) {
+      const findOne = models.Task.findOne.bind(models.Task);
+      return vi.spyOn(models.Task, 'findOne').mockImplementationOnce(async (options) => {
+        const found = await findOne(options);
+        await change();
+        return found;
+      });
+    }
+
+    it('returns 409 when the task is completed between the read and the write', async () => {
+      const task = (await createTask()).body;
+      const spy = changeTaskAfterItIsRead(() =>
+        models.Task.update({ completed: true }, { where: { id: task.id } }),
+      );
+
+      const res = await updateTask(task.id, { name: 'Buy oat milk' });
+      spy.mockRestore();
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('TASK_COMPLETED');
+      const after = await request(app).get(`/api/lists/${listId}/tasks`);
+      expect(after.body[0]).toMatchObject({ name: 'Buy milk', completed: true });
+    });
+
+    it('returns 404 when the task is deleted between the read and the write', async () => {
+      const task = (await createTask()).body;
+      const spy = changeTaskAfterItIsRead(() => models.Task.destroy({ where: { id: task.id } }));
+
+      const res = await updateTask(task.id, { name: 'Buy oat milk' });
+      spy.mockRestore();
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('TASK_NOT_FOUND');
     });
   });
 

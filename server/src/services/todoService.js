@@ -125,10 +125,21 @@ export function createTodoService(models) {
     async updateTask(listId, taskId, changes) {
       const task = await findTask(listId, taskId);
 
-      const changedFields = Object.keys(changes);
-      const changesMoreThanCompleted = changedFields.some((field) => field !== 'completed');
+      // Ticking is always allowed. Any other change is only saved if the task is
+      // still incomplete, and MySQL checks that in the same step as the save.
+      const isOnlyTicking = Object.keys(changes).every((field) => field === 'completed');
+      const where = isOnlyTicking ? { id: task.id } : { id: task.id, completed: false };
 
-      if (task.completed && changesMoreThanCompleted) {
+      let savedCount;
+      try {
+        [savedCount] = await Task.update(changes, { where: where });
+      } catch (err) {
+        throw toDuplicateNameError(err, TASK_NAME_TAKEN);
+      }
+
+      // Read it back to send it. findTask gives a 404 if it was deleted meanwhile.
+      const updatedTask = await findTask(listId, taskId);
+      if (savedCount === 0) {
         throw new AppError(
           409,
           'TASK_COMPLETED',
@@ -136,12 +147,7 @@ export function createTodoService(models) {
         );
       }
 
-      try {
-        const updatedTask = await task.update(changes);
-        return toTaskResponse(updatedTask);
-      } catch (err) {
-        throw toDuplicateNameError(err, TASK_NAME_TAKEN);
-      }
+      return toTaskResponse(updatedTask);
     },
 
     async deleteTask(listId, taskId) {
@@ -176,7 +182,6 @@ function listNotFound() {
 function taskNotFound() {
   return new AppError(404, 'TASK_NOT_FOUND', 'Task not found');
 }
-
 // MySQL returns SUM() as a string, or null for an empty list; Number() handles
 // both. An empty list is not completed.
 function toListResponse(row) {
