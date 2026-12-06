@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { createMemoryStore } from '../src/store/memoryStore.js';
+import { useTestDb } from './testDb.js';
+
+const { models } = useTestDb();
 
 function newApp() {
-  return createApp({ store: createMemoryStore() });
+  return createApp({ models });
 }
 
 describe('app', () => {
@@ -26,6 +28,17 @@ describe('app', () => {
     expect(res.status).toBe(400);
     expect(res.body).toEqual({
       error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' },
+    });
+  });
+
+  it('returns 413 PAYLOAD_TOO_LARGE for a body over the 100kb limit', async () => {
+    const res = await request(newApp())
+      .post('/api/lists')
+      .send({ name: 'x'.repeat(200 * 1024) });
+
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
     });
   });
 });

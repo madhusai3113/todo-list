@@ -6,22 +6,22 @@ import { validateNewTask, validateTaskUpdate } from '../validation/validators.js
 export function createTasksRouter(service) {
   const router = Router({ mergeParams: true });
 
-  router.get('/', (req, res) => {
-    res.json(service.getTasks(req.params.listId));
+  router.get('/', async (req, res) => {
+    res.json(await service.getTasks(req.params.listId));
   });
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const input = validateNewTask(req.body);
-    res.status(201).json(service.createTask(req.params.listId, input));
+    res.status(201).json(await service.createTask(req.params.listId, input));
   });
 
-  router.patch('/:taskId', (req, res) => {
+  router.patch('/:taskId', async (req, res) => {
     const changes = validateTaskUpdate(req.body);
-    res.json(service.updateTask(req.params.listId, req.params.taskId, changes));
+    res.json(await service.updateTask(req.params.listId, req.params.taskId, changes));
   });
 
-  router.delete('/:taskId', (req, res) => {
-    service.deleteTask(req.params.listId, req.params.taskId);
+  router.delete('/:taskId', async (req, res) => {
+    await service.deleteTask(req.params.listId, req.params.taskId);
     res.status(204).end();
   });
 

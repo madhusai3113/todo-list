@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { AppError } from '../middleware/errorHandler.js';
+import { AppError } from '../errors/AppError.js';
 
 // Every rule about the shape of incoming data lives in this file.
 // Each validator returns clean values (trimmed, unknown fields dropped)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AppError } from '../src/middleware/errorHandler.js';
+import { AppError } from '../src/errors/AppError.js';
 import {
   isRealDate,
   validateListInput,

@@ -1,18 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { createMemoryStore } from '../src/store/memoryStore.js';
+import { useTestDb } from './testDb.js';
 
+const { models } = useTestDb();
 let app;
-
-// A fresh store for every test, so no test can see another test's data.
-beforeEach(() => {
-  app = createApp({ store: createMemoryStore() });
-});
 
 function createList(name) {
   return request(app).post('/api/lists').send({ name });
 }
+
+// useTestDb empties the tables before every test, so no test can see
+// another test's data.
+beforeEach(() => {
+  app = createApp({ models });
+});
 
 describe('POST /api/lists', () => {
   it('creates a list with a trimmed name and zero counts', async () => {
@@ -20,9 +22,8 @@ describe('POST /api/lists', () => {
 
     expect(res.status).toBe(201);
     expect(res.body).toEqual({
-      id: expect.any(String),
+      id: expect.any(Number),
       name: 'Groceries',
-      createdAt: expect.any(String),
       taskCount: 0,
       incompleteCount: 0,
       isCompleted: false,
@@ -61,6 +62,15 @@ describe('POST /api/lists', () => {
       message: 'A list with this name already exists',
       fields: { name: 'A list with this name already exists' },
     });
+  });
+
+  it('treats a name that differs only by accents as a duplicate', async () => {
+    await createList('Café');
+
+    const res = await createList('cafe');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('DUPLICATE_NAME');
   });
 
   it.each(['groceries', 'GROCERIES', '  Groceries  ', ' gRoCeRiEs'])(
@@ -118,6 +128,16 @@ describe('GET /api/lists/:listId', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error).toEqual({ code: 'LIST_NOT_FOUND', message: 'List not found' });
+  });
+
+  // MySQL would read '1abc' as 1, so ids that aren't whole numbers must
+  // never reach the database.
+  it('returns 404 for an id that only starts with a real id', async () => {
+    const created = await createList('Groceries');
+
+    const res = await request(app).get(`/api/lists/${created.body.id}abc`);
+
+    expect(res.status).toBe(404);
   });
 });
 

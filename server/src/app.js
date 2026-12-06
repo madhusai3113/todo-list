@@ -4,10 +4,10 @@ import { createApiRouter } from './routes/index.js';
 import { createTodoService } from './services/todoService.js';
 
 // No listen() here: index.js starts the server, tests use createApp() directly.
-// The store is passed in, so each test can use a fresh one.
-export function createApp({ store }) {
+// The models are passed in, so tests can use the test database.
+export function createApp({ models }) {
   const app = express();
-  const service = createTodoService(store);
+  const service = createTodoService(models);
 
   app.use(express.json());
 

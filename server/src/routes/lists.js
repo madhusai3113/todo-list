@@ -1,25 +1,24 @@
 import { Router } from 'express';
 import { validateListInput } from '../validation/validators.js';
 
-
 export function createListsRouter(service) {
   const router = Router();
 
-  router.get('/', (req, res) => {
-    res.json(service.getLists());
+  router.get('/', async (req, res) => {
+    res.json(await service.getLists());
   });
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const input = validateListInput(req.body);
-    res.status(201).json(service.createList(input));
+    res.status(201).json(await service.createList(input));
   });
 
-  router.get('/:listId', (req, res) => {
-    res.json(service.getList(req.params.listId));
+  router.get('/:listId', async (req, res) => {
+    res.json(await service.getList(req.params.listId));
   });
 
-  router.delete('/:listId', (req, res) => {
-    service.deleteList(req.params.listId);
+  router.delete('/:listId', async (req, res) => {
+    await service.deleteList(req.params.listId);
     res.status(204).end();
   });
 

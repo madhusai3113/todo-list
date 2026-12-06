@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { AppError, errorHandler } from '../src/middleware/errorHandler.js';
+import { AppError } from '../src/errors/AppError.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 
 // A tiny app with one route that throws whatever error the test gives it.
 function appThatThrows(error) {

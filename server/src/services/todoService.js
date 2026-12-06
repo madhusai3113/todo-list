@@ -1,98 +1,134 @@
-import { AppError } from '../middleware/errorHandler.js';
+import { fn, col, UniqueConstraintError } from 'sequelize';
+import { AppError } from '../errors/AppError.js';
 
-// Business rules that need stored data: unique names, counts, whether
-// a list is completed, and what can change on a completed task.
-// Input has already been validated and trimmed by validators.js.
-export function createTodoService(store) {
-  function findList(listId) {
-    const list = store.getList(listId);
-    if (!list) {
-      throw new AppError(404, 'LIST_NOT_FOUND', 'List not found');
+const LIST_NAME_TAKEN = 'A list with this name already exists';
+const TASK_NAME_TAKEN = 'A task with this name already exists in this list';
+
+// Business rules for lists and tasks. Input is already validated by validators.js.
+export function createTodoService(models) {
+  const List = models.List;
+  const Task = models.Task;
+
+  // Lists with their task counts in one query. completed is 1 or 0, so its
+  // SUM is the number of completed tasks.
+  async function findListsWithCounts(where) {
+    const rows = await List.findAll({
+      where: where,
+      attributes: [
+        'id',
+        'name',
+        [fn('COUNT', col('tasks.id')), 'taskCount'],
+        [fn('SUM', col('tasks.completed')), 'completedCount'],
+      ],
+      include: [{ association: 'tasks', attributes: [] }],
+      group: ['List.id'],
+      order: [['id', 'ASC']],
+      raw: true,
+    });
+
+    return rows.map((row) => toListResponse(row));
+  }
+
+  async function findList(listId) {
+    const id = toId(listId);
+    if (!id) {
+      throw listNotFound();
     }
+
+    const list = await List.findByPk(id);
+    if (!list) {
+      throw listNotFound();
+    }
+
     return list;
   }
 
-  // The task must exist and belong to this list, so a task can't be
-  // read or changed through another list's URL.
-  function findTask(listId, taskId) {
-    findList(listId);
-    const task = store.getTask(taskId);
-    if (!task || task.listId !== listId) {
-      throw new AppError(404, 'TASK_NOT_FOUND', 'Task not found');
+  // The task must belong to this list, so it can't be changed through another list's URL.
+  async function findTask(listId, taskId) {
+    const list = await findList(listId);
+
+    const id = toId(taskId);
+    if (!id) {
+      throw taskNotFound();
     }
+
+    const task = await Task.findOne({ where: { id: id, listId: list.id } });
+    if (!task) {
+      throw taskNotFound();
+    }
+
     return task;
   }
 
-  // Task names are unique within their list. When a task is renamed,
-  // it is skipped, so saving a task with its own name is allowed.
-  function ensureTaskNameIsFree(listId, name, taskIdToSkip) {
-    const taken = store
-      .getTasks(listId)
-      .some((task) => task.id !== taskIdToSkip && sameName(task.name, name));
-
-    if (taken) {
-      throw new AppError(409, 'DUPLICATE_NAME', 'A task with this name already exists in this list', {
-        name: 'A task with this name already exists in this list',
-      });
-    }
-  }
-
-  // Adds the values the ToDo page needs. An empty list is not completed.
-  function withCounts(list) {
-    const tasks = store.getTasks(list.id);
-    const incompleteCount = tasks.filter((task) => !task.completed).length;
-
-    return {
-      ...list,
-      taskCount: tasks.length,
-      incompleteCount,
-      isCompleted: tasks.length > 0 && incompleteCount === 0,
-    };
-  }
-
   return {
-    getLists() {
-      return store.getLists().map(withCounts);
+    async getLists() {
+      return findListsWithCounts({});
     },
 
-    getList(listId) {
-      return withCounts(findList(listId));
-    },
-
-    createList({ name }) {
-      const taken = store.getLists().some((list) => sameName(list.name, name));
-      if (taken) {
-        throw new AppError(409, 'DUPLICATE_NAME', 'A list with this name already exists', {
-          name: 'A list with this name already exists',
-        });
+    async getList(listId) {
+      const id = toId(listId);
+      if (!id) {
+        throw listNotFound();
       }
-      return withCounts(store.createList({ name }));
+
+      const lists = await findListsWithCounts({ id: id });
+      if (lists.length === 0) {
+        throw listNotFound();
+      }
+
+      return lists[0];
     },
 
-    deleteList(listId) {
-      findList(listId);
-      store.deleteList(listId);
+    async createList(input) {
+      try {
+        const list = await List.create({ name: input.name });
+        return toListResponse({ id: list.id, name: list.name, taskCount: 0, completedCount: 0 });
+      } catch (err) {
+        throw toDuplicateNameError(err, LIST_NAME_TAKEN);
+      }
     },
 
-    getTasks(listId) {
-      findList(listId);
-      return store.getTasks(listId);
+    // The foreign key's ON DELETE CASCADE deletes the list's tasks.
+    async deleteList(listId) {
+      const list = await findList(listId);
+      await list.destroy();
     },
 
-    createTask(listId, input) {
-      findList(listId);
-      ensureTaskNameIsFree(listId, input.name);
-      return store.createTask({ listId, ...input });
+    async getTasks(listId) {
+      const list = await findList(listId);
+      const tasks = await Task.findAll({
+        where: { listId: list.id },
+        order: [['id', 'ASC']],
+      });
+
+      return tasks.map((task) => toTaskResponse(task));
     },
 
-    // A completed task is read-only: the only change allowed is
-    // completed itself, so it can be marked incomplete again. A request
-    // that also changes other fields is refused as a whole.
-    updateTask(listId, taskId, changes) {
-      const task = findTask(listId, taskId);
-      const editsFields = Object.keys(changes).some((field) => field !== 'completed');
+    async createTask(listId, input) {
+      const list = await findList(listId);
 
-      if (task.completed && editsFields) {
+      try {
+        const task = await Task.create({
+          listId: list.id,
+          name: input.name,
+          description: input.description,
+          dueDate: input.dueDate,
+          priority: input.priority,
+        });
+        return toTaskResponse(task);
+      } catch (err) {
+        throw toDuplicateNameError(err, TASK_NAME_TAKEN);
+      }
+    },
+
+    // A completed task is read-only: it can only be marked incomplete again.
+    async updateTask(listId, taskId, changes) {
+      const task = await findTask(listId, taskId);
+
+      const changedFields = Object.keys(changes);
+      const changesMoreThanCompleted = changedFields.some((field) => field !== 'completed');
+
+      if (task.completed && changesMoreThanCompleted) {
         throw new AppError(
           409,
           'TASK_COMPLETED',
@@ -100,21 +136,71 @@ export function createTodoService(store) {
         );
       }
 
-      if (changes.name !== undefined) {
-        ensureTaskNameIsFree(listId, changes.name, taskId);
+      try {
+        const updatedTask = await task.update(changes);
+        return toTaskResponse(updatedTask);
+      } catch (err) {
+        throw toDuplicateNameError(err, TASK_NAME_TAKEN);
       }
-
-      return store.updateTask(taskId, changes);
     },
 
-    deleteTask(listId, taskId) {
-      findTask(listId, taskId);
-      store.deleteTask(taskId);
+    async deleteTask(listId, taskId) {
+      const task = await findTask(listId, taskId);
+      await task.destroy();
     },
   };
 }
 
-// Names are compared case-insensitively. They are already trimmed.
-function sameName(a, b) {
-  return a.toLowerCase() === b.toLowerCase();
+// Ids must be positive whole numbers; anything else is not found.
+// (MySQL would otherwise read '1abc' as 1.)
+function toId(value) {
+  const isWholeNumber = /^[1-9][0-9]{0,9}$/.test(value);
+  if (!isWholeNumber) {
+    return null;
+  }
+  return Number(value);
+}
+
+// A unique-key clash becomes a 409; any other error is returned unchanged.
+function toDuplicateNameError(err, message) {
+  if (err instanceof UniqueConstraintError) {
+    return new AppError(409, 'DUPLICATE_NAME', message, { name: message });
+  }
+  return err;
+}
+
+function listNotFound() {
+  return new AppError(404, 'LIST_NOT_FOUND', 'List not found');
+}
+
+function taskNotFound() {
+  return new AppError(404, 'TASK_NOT_FOUND', 'Task not found');
+}
+
+// MySQL returns SUM() as a string, or null for an empty list; Number() handles
+// both. An empty list is not completed.
+function toListResponse(row) {
+  const taskCount = Number(row.taskCount);
+  const completedCount = Number(row.completedCount);
+  const incompleteCount = taskCount - completedCount;
+
+  return {
+    id: row.id,
+    name: row.name,
+    taskCount: taskCount,
+    incompleteCount: incompleteCount,
+    isCompleted: taskCount > 0 && incompleteCount === 0,
+  };
+}
+
+function toTaskResponse(task) {
+  return {
+    id: task.id,
+    listId: task.listId,
+    name: task.name,
+    description: task.description,
+    dueDate: task.dueDate,
+    priority: task.priority,
+    completed: task.completed,
+  };
 }

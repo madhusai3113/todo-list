@@ -1,14 +1,4 @@
-// An error we expect and want to show to the client, such as a
-// validation failure (400), a missing resource (404) or a conflict (409).
-export class AppError extends Error {
-  constructor(status, code, message, fields) {
-    super(message);
-    this.name = 'AppError';
-    this.status = status;
-    this.code = code;
-    this.fields = fields;
-  }
-}
+import { AppError } from '../errors/AppError.js';
 
 // Runs when no route matched the request.
 export function notFoundHandler(req, res, next) {
@@ -39,6 +29,11 @@ function toAppError(err) {
   // Thrown by express.json() when the request body is not valid JSON.
   if (err.type === 'entity.parse.failed') {
     return new AppError(400, 'INVALID_JSON', 'Request body is not valid JSON');
+  }
+
+  // Thrown by express.json() when the body is over its 100kb limit.
+  if (err.type === 'entity.too.large') {
+    return new AppError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
   }
 
   // Anything else is a bug. Hide the details from the client.

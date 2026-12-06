@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { createMemoryStore } from '../src/store/memoryStore.js';
+import { useTestDb } from './testDb.js';
 
+const { models } = useTestDb();
 let app;
-let store;
 let listId;
 
 const validTask = {
@@ -13,13 +13,6 @@ const validTask = {
   dueDate: '2026-12-31',
   priority: 'High',
 };
-
-// A fresh store and one list for every test.
-beforeEach(async () => {
-  store = createMemoryStore();
-  app = createApp({ store });
-  listId = await createList('Groceries');
-});
 
 async function createList(name) {
   const res = await request(app).post('/api/lists').send({ name });
@@ -40,18 +33,22 @@ function getList() {
   return request(app).get(`/api/lists/${listId}`);
 }
 
+// Empty tables (from useTestDb) and one list for every test.
+beforeEach(async () => {
+  app = createApp({ models });
+  listId = await createList('Groceries');
+});
+
 describe('POST /api/lists/:listId/tasks', () => {
   it('creates an incomplete task with trimmed values', async () => {
     const res = await createTask({ name: '  Buy milk  ' });
 
     expect(res.status).toBe(201);
     expect(res.body).toEqual({
-      id: expect.any(String),
+      id: expect.any(Number),
       listId,
       ...validTask,
       completed: false,
-      createdAt: expect.any(String),
-      updatedAt: expect.any(String),
     });
   });
 
@@ -327,7 +324,7 @@ describe('deleting a list', () => {
 
     await request(app).delete(`/api/lists/${listId}`);
 
-    expect(store.getTasks(listId)).toEqual([]);
-    expect(store.getTasks(otherListId)).toHaveLength(1);
+    expect(await models.Task.count({ where: { listId } })).toBe(0);
+    expect(await models.Task.count({ where: { listId: otherListId } })).toBe(1);
   });
 });
